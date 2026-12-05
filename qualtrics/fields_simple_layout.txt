@@ -1,4 +1,6 @@
 __js_stroop_version
+__js_stroop_status
+__js_stroop_pauses
 __js_stroop_start
 __js_stroop_dur_s
 __js_stroop_screen
@@ -18,6 +20,8 @@ __js_stroop_DI
 __js_stroop_practice_rounds
 __js_stroop_palette
 __js_nb_version
+__js_nb_status
+__js_nb_pauses
 __js_nb_start
 __js_nb_dur_s
 __js_nb_screen
@@ -37,6 +41,8 @@ __js_nb_practice_rounds
 __js_nb_practice_acc
 __js_nb_trials
 __js_gng_version
+__js_gng_status
+__js_gng_pauses
 __js_gng_start
 __js_gng_dur_s
 __js_gng_screen

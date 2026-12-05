@@ -8,12 +8,14 @@ body.trial #screen{padding:0}
 .stage{position:relative;width:min(100vw,177.778vh);height:min(56.25vw,100vh);margin:auto;background:#000}
 .item{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;
   font-family:Arial,Helvetica,sans-serif;font-weight:700;font-style:italic;font-size:calc(min(56.25vw,100vh) * 0.02963)}
-.instr p{font-size:30px;line-height:1.5;margin-bottom:12px}
+.instr p{font-size:clamp(20px,3.8vh,30px);line-height:1.45;margin-bottom:10px}
 .instr u{text-underline-offset:6px}
 .sample{font-size:64px;font-weight:700;margin:4px 0 8px}
 .cd{font-size:110px;font-weight:700;color:#e5e7eb;margin:10px 0 20px}
 .form{display:flex;gap:22px;justify-content:center;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
 .form input.note{width:340px;font-size:20px;direction:rtl;font-family:Arial,sans-serif}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gridhint{position:absolute;left:0;right:0;top:91%;text-align:center;color:#d1d5db;font-family:Arial,sans-serif;font-size:calc(min(56.25vw,100vh) * 0.034)}
 </style>
 </head>
 <body>
@@ -27,7 +29,7 @@ body.trial #screen{padding:0}
    המחשב מודד את הזמן: הספירה מתחילה ברגע שהמסך מופיע, והמשתתף לוחץ רווח אחרי שאמר את הפריט האחרון. */
 const CFG = {
   task: 'stroop',
-  version: 'ppt-02.12',
+  version: 'ppt-02.12-v3',
   /* ערכת הצבעים: 'ppt' = בדיוק כמו במצגת (ניגודיות נמוכה על שחור, כ-3:1).
      'bright' = אותם שלושה צבעים, בהירים יותר ובבהירות שווה ביניהם (ניגודיות כ-6:1). ההחלטה מול בעז. */
   palette: 'ppt',
@@ -36,7 +38,7 @@ const CFG = {
     bright: { g: '#00A800', r: '#FF4040', R: '#FF4040', b: '#4D8CFF' }
   },
   colorName: { g: 'ירוק', r: 'אדום', R: 'אדום', b: 'כחול' },
-  breakSec: 30,
+  breakSec: 30,               // הפסקה של עד חצי דקה; אפשר להמשיך קודם במקש הרווח
   minTestMs: 3000,            // לחיצת רווח לפני 3 שניות לא נקלטת (הגנה מלחיצה בטעות)
   maxPracticeRounds: 3
 };
@@ -71,14 +73,15 @@ const READ_DIR = '<p>את הרשימה יש לקרוא בטורים, מהצד ה
 const ACCURACY = '<p>אנא השתדלו להקפיד במיוחד על הדיוק ולהימנע משגיאות, ונסו גם להיות מהירים.</p>';
 const THREE = '<p>במהלך הניסוי נציג שני מסכים אחד אחרי השני.</p>';
 const STOP = '<p><b>כשאמרתם את הפריט האחרון – לחצו על מקש הרווח.</b></p>';
+const ESC_NOTE = '<p class="lead small">אם צריך לעצור באמצע – לחצו על המקש Esc.</p>';
 
 const COND = [
   { id: 'Cn',
     instr: () => `<p><b>במשימה הבאה</b> בכל צעד ניסוי נציג על המסך רשימה של XXXXX המודפסות בצבעים</p>
       <p>ירוק (<span style="color:${H('g')}">XXXXX</span>) כחול (<span style="color:${H('b')}">XXXXX</span>) או אדום (<span style="color:${H('r')}">XXXXX</span>)</p>
       <p>אתם מתבקשים <b><u>לומר בקול מהו צבע הדפוס</u></b> של כל רצף, מהר ככל האפשר ובצורה מדויקת.</p>
-      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">XXXXX</div><p>עליכם לענות "אדום"</p>
-      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">XXXXX</div><p>עליכם לענות "אדום", כי צבע הכתב הוא אדום.</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>${ESC_NOTE}`,
     remind: () => `<p>נחזור בקצרה על ההוראות</p>
       <p>בכל צעד ניסוי נציג על המסך רשימה של XXXXX המודפסות בצבעים ירוק, כחול או אדום.</p>
       <p>אתם מתבקשים <b><u>לומר בקול מהו צבע הדפוס</u></b> של כל רצף,</p>${ACCURACY}${READ_DIR}${STOP}${THREE}` },
@@ -87,16 +90,18 @@ const COND = [
       <p>ירוק (<span style="color:${H('g')}">███</span>) כחול (<span style="color:${H('b')}">███</span>) או אדום (<span style="color:${H('r')}">███</span>)</p>
       <p>אתם מתבקשים לומר בקול <b><u>מהו צבע הדפוס</u></b> של כל מילה, <b><u>ולהתעלם מתוכן המילה</u></b></p>
       <p>מהר ככל האפשר ובצורה מדויקת.</p>
-      <p>למשל כשאתם רואים</p><div class="sample"><span style="color:${H('r')}">כחול</span> או <span style="color:${H('r')}">ירוק</span></div><p>עליכם לענות "אדום"</p>
-      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+      <p>למשל כשאתם רואים</p><div class="sample"><span style="color:${H('r')}">כחול</span> או <span style="color:${H('r')}">ירוק</span></div>
+      <p>עליכם לענות "אדום", כי צבע הכתב הוא אדום (לא משנה מה כתוב במילה).</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>${ESC_NOTE}`,
     remind: () => `<p>נחזור בקצרה על ההוראות</p>
       <p>בכל צעד ניסוי נציג על המסך רשימה של מילים המודפסות בצבעים ירוק, כחול או אדום</p>
       <p>אתם מתבקשים לומר בקול <b><u>מהו צבע הדפוס</u></b> של כל מילה, <b><u>ולהתעלם מתוכן המילה</u></b></p>${ACCURACY}${READ_DIR}${STOP}${THREE}` },
   { id: 'Rn',
     instr: () => `<p><b>במשימה הבאה</b> בכל צעד ניסוי נציג על המסך רשימה של מילים.</p>
       <p>אתם מתבקשים <b><u>לקרוא את המילים בקול רם</u></b>,</p><p>מהר ככל האפשר ובצורה מדויקת.</p>
-      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">שלוש</div><p>עליכם לענות "שלוש"</p>
-      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">שלוש</div>
+      <p>עליכם לענות "שלוש", כי זו המילה שכתובה (צבע הכתב לא משנה).</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>${ESC_NOTE}`,
     remind: () => `<p>נחזור בקצרה על ההוראות</p>
       <p>בכל צעד ניסוי נציג על המסך רשימה של מילים.</p>
       <p>אתם מתבקשים <b><u>לקרוא את המילים בקול רם.</u></b></p>${ACCURACY}${READ_DIR}${STOP}${THREE}` }
@@ -105,18 +110,37 @@ const COND = [
 const COLS = ['code', 'task', 'session_start', 'version', 'palette', 'condition', 'screen_type', 'screen_num',
   'time_ms', 'break_ms', 'onset_ms', 'fullscreen', 'ppt_slide'];
 
+/* חיצים בתרגול: מספר מעל כל טור, חץ למטה לאורך הטור, וחץ שמאלה בין הטורים (סדר הקריאה) */
+function arrowsSVG(scr, g) {
+  const nCols = scr.rows[0].length, nRows = scr.rows.length, Y = v => v * 0.5625;   // y באחוזי גובה → יחידות של ה-SVG
+  const x = j => 50 + ((g.cols - 1) / 2 - j) * g.dx;
+  const top = g.y0 - 3.5, bot = g.y0 + (nRows - 1) * g.dy + 3.5, by = g.y0 - 8.5, off = g.dx * 0.36;
+  let s = `<svg class="arrows" viewBox="0 0 100 56.25" preserveAspectRatio="none">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10z" fill="#fde047"/></marker></defs>
+    <text x="50" y="${Y(g.y0 - 15)}" fill="#e5e7eb" font-size="1.7" text-anchor="middle" font-family="Arial">קוראים לפי המספרים: כל טור מלמעלה למטה, ואז הטור הבא משמאל</text>`;
+  for (let j = 0; j < nCols; j++) {
+    s += `<circle cx="${x(j)}" cy="${Y(by)}" r="1.25" fill="none" stroke="#fde047" stroke-width="0.2"/>
+      <text x="${x(j)}" y="${Y(by) + 0.6}" fill="#fde047" font-size="1.6" font-weight="bold" text-anchor="middle" font-family="Arial">${j + 1}</text>
+      <line x1="${x(j) + off}" y1="${Y(top)}" x2="${x(j) + off}" y2="${Y(bot)}" stroke="#fde047" stroke-width="0.22" marker-end="url(#ah)"/>`;
+    if (j < nCols - 1) s += `<line x1="${x(j) - 1.9}" y1="${Y(by)}" x2="${x(j + 1) + 1.9}" y2="${Y(by)}" stroke="#fde047" stroke-width="0.22" stroke-dasharray="0.6 0.5" marker-end="url(#ah)"/>`;
+  }
+  return s + '</svg>';
+}
+
 /* ---------- הצגת מסך פריטים ומדידת זמן ----------
    השעון מתחיל ברגע שהמסך מופיע, ונעצר כשהמשתתף לוחץ רווח אחרי הפריט האחרון.
    לחיצה לפני minMs לא נקלטת (הגנה מלחיצה בטעות). */
-function showGrid(scr, g, minMs) {
-  return new Promise(resolve => {
+function showGrid(scr, g, minMs, withArrows) {
+  return abortable(new Promise(resolve => {
     let html = '';
     scr.rows.forEach((row, i) => row.forEach((it, j) => {
       const x = 50 + ((g.cols - 1) / 2 - j) * g.dx;      // j = 0 הטור הימני
       const y = g.y0 + i * g.dy;
       html += `<span class="item" style="left:${x}%;top:${y}%;color:${H(it.c)}">${esc(it.text)}</span>`;
     }));
-    show(`<div class="stage">${html}</div>`, 'trial');
+    show(`<div class="stage">${withArrows ? arrowsSVG(scr, g) : ''}${html}
+      <div class="gridhint">כשסיימתם לומר את כל הרשימה – לחצו על מקש הרווח</div></div>`, 'trial');
     let onset = null;
     requestAnimationFrame(() => { onset = performance.now(); });   // הרגע שבו המסך מוצג
     onKey = e => {
@@ -126,31 +150,28 @@ function showGrid(scr, g, minMs) {
       onKey = null;
       resolve({ time_ms: Math.round(t), onset_ms: Math.round(onset - Session.t0), fullscreen: document.fullscreenElement ? 1 : 0 });
     };
-  });
+  }));
 }
 
 const READY = () => textScreen('<h1 style="font-size:64px">מוכנים?</h1>', 'לחצו על מקש הרווח – והרשימה תופיע מיד', 600);
 
-/* ---------- הפסקה של חצי דקה עם ספירה לאחור ---------- */
+/* ---------- הפסקה של עד חצי דקה. אפשר להמשיך מתי שרוצים במקש הרווח ---------- */
 function breakScreen(rowIdx) {
-  return new Promise(resolve => {
-    const t0 = performance.now(), total = CFG.breakSec;
-    show(`<div class="panel instr"><h1>בואו ניקח הפסקה קצרה של חצי דקה</h1><div class="cd" id="cd">${total}</div></div>
-      <div class="hint" id="bh">&nbsp;</div>`);
-    const tick = setInterval(() => {
-      const left = Math.max(0, Math.ceil(total - (performance.now() - t0) / 1000));
-      $('#cd').textContent = left > 0 ? left : '✓';
-      if (left === 0) {
-        clearInterval(tick);
-        $('#cd').style.color = '#4ade80';
-        $('#bh').textContent = 'כשאתם מוכנים, לחצו על מקש הרווח';
-        waitKey(['Space'], 0).then(() => {
-          Session.update(rowIdx, { break_ms: Math.round(performance.now() - t0) });
-          resolve();
-        });
-      }
-    }, 200);
-  });
+  const t0 = performance.now(), total = CFG.breakSec, tok = Flow.token;
+  show(`<div class="panel instr"><h1>הפסקה קצרה</h1><p>אפשר לנוח עד חצי דקה, או להמשיך כבר עכשיו.</p>
+    <div class="cd" id="cd">${total}</div></div>
+    <div class="hint">כשאתם מוכנים – לחצו על מקש הרווח כדי להמשיך</div>`);
+  const tick = setInterval(() => {
+    const el = $('#cd');
+    if (tok !== Flow.token || !el) { clearInterval(tick); return; }
+    const left = Math.max(0, Math.ceil(total - (performance.now() - t0) / 1000));
+    el.textContent = left > 0 ? left : '✓';
+    if (left === 0) { el.style.color = '#4ade80'; clearInterval(tick); }
+  }, 200);
+  return waitKey(['Space'], 1000).then(() => {
+    clearInterval(tick);
+    if (rowIdx !== null && Session.rows[rowIdx]) Session.update(rowIdx, { break_ms: Math.round(performance.now() - t0) });
+  }, e => { clearInterval(tick); throw e; });
 }
 
 /* השדות שנשמרים בקוולטריקס (Embedded Data). זמנים באלפיות שנייה. */
@@ -174,21 +195,18 @@ function qualtricsFields() {
   return f;
 }
 
-whenReady(async () => {
-  const code = EMBED ? embeddedCode() : (sessionCode() || await askCode(CFG.task, 'משימת צבעים ומילים'));
-  Session.start(CFG.task, code, COLS);
-  if (EMBED) await startGate('משימת צבעים ומילים');
-  const base = { version: CFG.version, palette: CFG.palette };
-
-  for (let ci = 0; ci < COND.length; ci++) {
-    const c = COND[ci], L = LAYOUT[c.id];
-    await textScreen(c.instr(), CONTINUE, 2000);
-
+/* ---------- היחידות של המשימה, לפי הסדר. אם עוצרים באמצע, היחידה מתחילה מחדש. ---------- */
+const base = () => ({ version: CFG.version, palette: CFG.palette });
+const UNITS = [];
+COND.forEach((c, ci) => {
+  const L = LAYOUT[c.id];
+  UNITS.push({ id: c.id + '_instr', run: () => textScreen(c.instr(), CONTINUE, 2000) });
+  UNITS.push({ id: c.id + '_practice', run: async () => {
     let round = 1;
     while (true) {
       await READY();
-      const r = await showGrid(L.practice, GEOM.practice, 1000);
-      Session.add({ ...base, condition: c.id, screen_type: 'practice', screen_num: round,
+      const r = await showGrid(L.practice, GEOM.practice, 1000, true);
+      Session.add({ ...base(), condition: c.id, screen_type: 'practice', screen_num: round,
         time_ms: r.time_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen, ppt_slide: L.practice.slide });
       const canRepeat = round < CFG.maxPracticeRounds;
       show(`<div class="panel instr"><h1>סוף התרגול</h1>
@@ -198,21 +216,27 @@ whenReady(async () => {
       if (k === 'KeyR') { round++; continue; }
       break;
     }
-
-    for (let s = 1; s <= N_TEST; s++) {
+  } });
+  for (let s = 1; s <= N_TEST; s++) {
+    UNITS.push({ id: c.id + '_test' + s, run: async () => {
       await textScreen(c.remind(), CONTINUE, 1500);
       await READY();
       const scr = L.test[s - 1];
-      const r = await showGrid(scr, GEOM.test, CFG.minTestMs);
-      const idx = Session.add({ ...base, condition: c.id, screen_type: 'test', screen_num: s,
+      const r = await showGrid(scr, GEOM.test, CFG.minTestMs, false);
+      Session.add({ ...base(), condition: c.id, screen_type: 'test', screen_num: s,
         time_ms: r.time_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen, ppt_slide: scr.slide });
       await Session.flush();
-      const isLast = ci === COND.length - 1 && s === N_TEST;
-      if (!isLast) await breakScreen(idx);
-    }
+    } });
+    const isLast = ci === COND.length - 1 && s === N_TEST;
+    if (!isLast) UNITS.push({ id: c.id + '_break' + s, run: () => {
+      const last = Session.rows.length - 1;
+      return breakScreen(last >= 0 && Session.rows[last].screen_type === 'test' ? last : null);
+    } });
   }
-  await finishTask('משימת הצבעים והמילים', 'nback2');
 });
+
+whenReady(() => runTask({ title: 'משימת צבעים ומילים', cols: COLS, units: UNITS,
+  doneLabel: 'משימת הצבעים והמילים', nextId: 'nback2' }));
 </script>
 </body>
 </html>

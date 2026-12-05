@@ -16,8 +16,7 @@ body{overflow:auto}
 /* מסך הפתיחה: המשתתף מקליד את הקוד, ואז רואה את סדר המפגש.
    שלב 1 (טופס הסכמה) כבר מולא בקישור נפרד בתחילת המפגש. שלב 2 (זכירת מספרים) מתבצע בעל פה עם הבודקת. */
 whenReady(async () => {
-  show(`<div class="panel">
-    <h1>ברוכים הבאים!</h1>
+  await choiceScreen(`<h1>ברוכים הבאים!</h1>
     <p>תודה שהסכמתם להשתתף במחקר.</p>
     <p class="lead">לפני שמתחילים, ודאו ש:</p>
     <ol class="steps">
@@ -25,23 +24,30 @@ whenReady(async () => {
       <li><span class="lbl">אתם במקום שקט, והטלפון על שקט</span></li>
       <li><span class="lbl">הבודקת איתכם בזום, ואתם שומעים אותה טוב</span></li>
       <li><span class="lbl">משקפי קריאה, אם אתם משתמשים בהם</span></li>
-    </ol>
-    <button id="go">התחלה</button>
-  </div>`);
-  await new Promise(r => { $('#go').onclick = r; $('#go').focus(); });
+    </ol>`, [{ id: 'go', label: 'התחלה', key: 'Space', keyLabel: 'מקש הרווח' }], 800);
 
   const code = await askCode('index');
   await rememberCode(code);
 
-  show(`<div class="panel">
-    <h1>סדר המפגש</h1>
+  /* אם כבר עשו חלק מהמשימות בדפדפן הזה (למשל המפגש נקטע) – ממשיכים מהמשימה הבאה */
+  const tasks = STEPS.filter(s => s.file);
+  const next = tasks.find(s => !taskDone(s.id, code));
+  const started = tasks.some(s => savedSessions(s.id, code).length);
+  if (!next) { finalScreen(code); return; }
+  if (started) {
+    const c = await choiceScreen(`<h1>ממשיכים מאיפה שעצרתם</h1>${stepsHTML(next.id)}`,
+      [{ id: 'go', label: 'להמשך: ' + next.label, key: 'Space', keyLabel: 'מקש הרווח' }], 800);
+    if (c === 'go') goNext(next.id, code);
+    return;
+  }
+
+  await choiceScreen(`<h1>סדר המפגש</h1>
     ${stepsHTML('digits')}
     <p class="lead">עכשיו הבודקת תעביר לכם בזום משימה קצרה של זכירת מספרים: היא תקריא רצפים של ספרות, ואתם תחזרו עליהם בקול.</p>
     <p class="lead">בזמן המשימה הזו אין צורך לגעת במחשב.</p>
-    <p class="lead small">כשהבודקת אומרת שסיימתם, לחצו על הכפתור.</p>
-    <button id="next">סיימנו את משימת המספרים – להמשך</button>
-  </div>`);
-  $('#next').onclick = () => { $('#next').disabled = true; goNext('stroop', code); };
+    <p class="lead small">כשהבודקת אומרת שסיימתם, לחצו על הכפתור.</p>`,
+    [{ id: 'next', label: 'סיימנו את משימת המספרים – להמשך', key: 'Space', keyLabel: 'מקש הרווח' }], 1500);
+  goNext('stroop', code);
 });
 </script>
 </body>

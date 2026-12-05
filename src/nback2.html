@@ -13,14 +13,13 @@
 /* ===================== הגדרות המשימה (לפי טופס האתיקה) ===================== */
 const CFG = {
   task: 'nback2',
-  version: '2026-11-29',
+  version: '2026-12-05',
   digits: [2, 3, 4, 5, 7, 9],          // בלי 1, 6, 8
   n: 2,
-  stimDur: 500,                        // הספרה מוצגת חצי שנייה
-  soa: 3000,                           // ועוד 2.5 שניות עד הספרה הבאה
-  // מקשי תגובה לפי מיקום (עובד גם כשהמקלדת בעברית). להדביק מדבקות "כן" / "לא".
-  keys: { KeyJ: 'yes', KeyF: 'no' },
-  keyLabels: { yes: 'J', no: 'F' },
+  stimDur: 1000,                       // הספרה מוצגת שנייה (בטופס האתיקה: חצי שנייה – לעדכן אם משאירים)
+  soa: 3000,                           // 3 שניות מתחילת ספרה לתחילת הבאה
+  // מקשי תגובה לפי מיקום (עובד גם כשהמקלדת בעברית): כ = כן (יד שמאל), ל = לא (יד ימין)
+  keys: { KeyF: 'yes', KeyK: 'no' },
   practice: { trials: 20, targets: 6, seed: 1101 },
   blocks: [
     { trials: 32, targets: 10, seed: 2101 },
@@ -59,9 +58,11 @@ function makeSequence({ trials, targets, seed }) {
   throw new Error('sequence');
 }
 
-const keysHTML = `<div class="keys">
-  <div class="key">כן<small>מקש ${CFG.keyLabels.yes} (ביד ימין)</small></div>
-  <div class="key">לא<small>מקש ${CFG.keyLabels.no} (ביד שמאל)</small></div></div>`;
+/* המקשים כפי שהם מופיעים על המסך: "לא" מימין (יד ימין), "כן" משמאל (יד שמאל) */
+const KEYS_BOXES = `<div class="key" data-r="no">לא<small>מקש ל · יד ימין</small></div>
+  <div class="key" data-r="yes">כן<small>מקש כ · יד שמאל</small></div>`;
+const keysHTML = `<div class="keys">${KEYS_BOXES}</div>`;
+const blockMin = b => aboutMinutes(b.trials * CFG.soa);
 
 function instructions() {
   return textScreen(`
@@ -71,28 +72,32 @@ function instructions() {
     ${keysHTML}
     <p class="seq">4 &nbsp;–&nbsp; 7 &nbsp;–&nbsp; <b>4</b> &nbsp; ← &nbsp;כן</p>
     <p class="seq">3 &nbsp;–&nbsp; 2 &nbsp;–&nbsp; <b>5</b> &nbsp; ← &nbsp;לא</p>
-    <p>ענו מהר ככל האפשר, ובלי טעויות. אם לא בטוחים – עדיף לנחש.</p>`, CONTINUE, 1500);
+    <p>ענו מהר ככל האפשר. אם לא בטוחים – עדיף לנחש.</p>
+    <p class="lead small">אם צריך לעצור באמצע – לחצו על המקש Esc.</p>`, CONTINUE, 1500);
 }
 
 async function runBlock(seq, { phase, round, block }) {
-  show(`<div class="stim" id="stim"></div><div class="fb" id="fb"></div>`, 'trial');
-  const el = $('#stim'), fb = $('#fb');
+  const { el, fb, cnt } = blockScreen(KEYS_BOXES);
   await sleep(1000);
   for (let i = 0; i < seq.length; i++) {
     const t = seq[i];
-    const r = await runTimedTrial({ el, stim: String(t.digit), stimDur: CFG.stimDur, soa: CFG.soa, keyMap: CFG.keys });
+    cnt.textContent = `ספרה ${i + 1} מתוך ${seq.length}`;
+    lightKey(null);
+    const r = await runTimedTrial({ el, stim: String(t.digit), stimDur: CFG.stimDur, soa: CFG.soa, keyMap: CFG.keys, onResp: lightKey });
     const correct = r.resp === null ? 0 : ((t.isTarget && r.resp === 'yes') || (!t.isTarget && r.resp === 'no')) ? 1 : 0;
     Session.add({ version: CFG.version, phase, practice_round: round, block, trial: i + 1, digit: t.digit,
       is_target: t.isTarget ? 1 : 0, lure_n3: t.lure3 ? 1 : 0, response: r.resp || 'none', correct,
       rt_ms: r.rt, stim_ms: r.stim_ms, soa_ms: r.soa_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen });
     if (phase === 'practice') {
+      lightKey(null);
       if (r.resp === null) { fb.className = 'fb bad'; fb.textContent = 'לא נלחץ מקש'; }
-      else if (correct) { fb.className = 'fb ok'; fb.textContent = 'נכון'; }
-      else { fb.className = 'fb bad'; fb.textContent = 'לא נכון'; }
+      else if (correct) { fb.className = 'fb ok'; fb.textContent = '✓ נכון'; }
+      else { fb.className = 'fb bad'; fb.textContent = '✗ לא נכון'; }
       await sleep(CFG.feedbackMs);
       fb.textContent = '';
     }
   }
+  lightKey(null);
   await Session.flush();
 }
 
@@ -120,38 +125,44 @@ function qualtricsFields() {
   };
 }
 
-whenReady(async () => {
-  const code = EMBED ? embeddedCode() : (sessionCode() || await askCode(CFG.task, 'משימת ספרות'));
-  Session.start(CFG.task, code, COLS);
-  if (EMBED) await startGate('משימת ספרות');
-  await instructions();
-
-  let round = 1;
-  while (true) {
-    await textScreen(`<h1>תרגול</h1><p>בתרגול תקבלו משוב אחרי כל ספרה.</p>${keysHTML}`, 'לחצו על מקש הרווח כדי להתחיל את התרגול');
-    await runBlock(makeSequence(CFG.practice), { phase: 'practice', round, block: 0 });
-    const prac = Session.rows.filter(r => r.phase === 'practice' && r.practice_round === round);
-    const nOk = prac.filter(r => r.correct).length;
-    const canRepeat = round < CFG.maxPracticeRounds;
-    show(`<div class="panel instr"><h1>סוף התרגול</h1><p>עניתם נכון על ${nOk} מתוך ${prac.length}.</p>
-      ${canRepeat ? '<p>רוצים לתרגל שוב? לחצו על המקש <b>R</b>.</p>' : ''}
-      <p>כדי להתחיל את המשימה, לחצו על מקש הרווח.</p></div>`);
-    const k = await waitKey(canRepeat ? ['Space', 'KeyR'] : ['Space'], 1000);
-    if (k === 'KeyR') { round++; continue; }
-    break;
-  }
-
-  for (let b = 0; b < CFG.blocks.length; b++) {
-    await textScreen(`<h1>${b === 0 ? 'עכשיו מתחילה המשימה' : 'חלק ' + (b + 1) + ' מתוך ' + CFG.blocks.length}</h1>
-      <p>מעכשיו לא יהיה משוב.</p><p>זהה לספרה שתיים לפני? <b>כן</b> / <b>לא</b></p>${keysHTML}<p>מוכנים?</p>`,
-      'לחצו על מקש הרווח כדי להתחיל', 1000);
-    await runBlock(makeSequence(CFG.blocks[b]), { phase: 'main', round: '', block: b + 1 });
-    if (b < CFG.blocks.length - 1) {
-      await textScreen('<h1>הפסקה קצרה</h1><p>אפשר לנוח רגע.</p>', 'כשאתם מוכנים, לחצו על מקש הרווח', 2000);
+/* ---------- היחידות של המשימה, לפי הסדר ---------- */
+const UNITS = [
+  { id: 'instr', run: instructions },
+  { id: 'practice', run: async () => {
+    let round = 1;
+    while (true) {
+      await textScreen(`<h1>תרגול</h1><p>${CFG.practice.trials} ספרות. בתרגול תקבלו משוב אחרי כל ספרה.</p>${keysHTML}`,
+        'לחצו על מקש הרווח כדי להתחיל את התרגול');
+      await runBlock(makeSequence(CFG.practice), { phase: 'practice', round, block: 0 });
+      const prac = Session.rows.filter(r => r.phase === 'practice' && r.practice_round === round);
+      const nOk = prac.filter(r => r.correct).length;
+      const canRepeat = round < CFG.maxPracticeRounds;
+      show(`<div class="panel instr"><h1>סוף התרגול</h1><p>עניתם נכון על ${nOk} מתוך ${prac.length}.</p>
+        ${canRepeat ? '<p>רוצים לתרגל שוב? לחצו על המקש <b>R</b>.</p>' : ''}
+        <p>כדי להתחיל את המשימה, לחצו על מקש הרווח.</p></div>`);
+      const k = await waitKey(canRepeat ? ['Space', 'KeyR'] : ['Space'], 1000);
+      if (k === 'KeyR') { round++; continue; }
+      break;
     }
-  }
-  await finishTask('משימת הספרות', 'gonogo');
+  } }
+];
+CFG.blocks.forEach((blk, b) => {
+  UNITS.push({ id: 'block' + (b + 1), run: async () => {
+    await textScreen(`<h1>${b === 0 ? 'עכשיו מתחילה המשימה' : 'חלק ' + (b + 1) + ' מתוך ' + CFG.blocks.length}</h1>
+      ${b === 0 ? `<p>המשימה בנויה מ-${CFG.blocks.length} חלקים, ובין החלקים יש הפסקה.</p>` : ''}
+      <p>בחלק הזה יש <b>${blk.trials} ספרות</b> (${blockMin(blk)}).</p>
+      <p>מעכשיו לא יהיה משוב. כשתלחצו, המקש יידלק על המסך.</p>
+      <p>זהה לספרה שתיים לפני? <b>כן</b> / <b>לא</b></p>${keysHTML}`,
+      'מוכנים? לחצו על מקש הרווח כדי להתחיל', 1000);
+    await runBlock(makeSequence(blk), { phase: 'main', round: '', block: b + 1 });
+  } });
+  if (b < CFG.blocks.length - 1) UNITS.push({ id: 'break' + (b + 1),
+    run: () => textScreen(`<h1>הפסקה קצרה</h1><p>סיימתם ${b + 1} מתוך ${CFG.blocks.length} חלקים. אפשר לנוח רגע.</p>`,
+      'כשאתם מוכנים, לחצו על מקש הרווח', 2000) });
 });
+
+whenReady(() => runTask({ title: 'משימת ספרות', cols: COLS, units: UNITS,
+  doneLabel: 'משימת הספרות', nextId: 'gonogo' }));
 </script>
 </body>
 </html>

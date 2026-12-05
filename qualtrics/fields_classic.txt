@@ -1,4 +1,6 @@
 stroop_version
+stroop_status
+stroop_pauses
 stroop_start
 stroop_dur_s
 stroop_screen
@@ -18,6 +20,8 @@ stroop_DI
 stroop_practice_rounds
 stroop_palette
 nb_version
+nb_status
+nb_pauses
 nb_start
 nb_dur_s
 nb_screen
@@ -37,6 +41,8 @@ nb_practice_rounds
 nb_practice_acc
 nb_trials
 gng_version
+gng_status
+gng_pauses
 gng_start
 gng_dur_s
 gng_screen
