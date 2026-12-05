@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>דף ניקוד – סטרופ (לבודקת)</title>
+<style>
+@page{size:A4 landscape;margin:8mm}
+body{font-family:Arial,sans-serif;direction:rtl;margin:12px;color:#000;background:#fff}
+h1{font-size:18px;margin:0 0 4px}.meta{font-size:13px;margin-bottom:5px}
+.row{display:flex;gap:2%;margin-bottom:8px;page-break-inside:avoid}.blk{width:49%}
+.cap{font-size:12px;margin:3px 0}table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #444;text-align:center;font-size:12px;padding:1px;height:26px}th{background:#eee;font-size:10px;height:auto}
+.w{font-size:9px;color:#888}
+button{font-size:16px;padding:6px 18px;margin-bottom:8px}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<button onclick="print()">הדפסה</button>
+<h1>דף ניקוד – משימת צבעים ומילים (סטרופ), לפי המצגת גרסה 02.12</h1>
+<div class="meta">קוד משתתף: __________ &nbsp; תאריך: __________ &nbsp; בודקת: __________ &nbsp; הערות: ______________________________</div>
+<div class="meta">מסמנים בזמן שהמשתתף מדבר (שומעים אותו בזום): X = טעות (כולל קריאת המילה ב-Ci) · ✓ = תיקון עצמי · עיגול = דילוג/איבוד מקום. טור 1 = הטור הימני, קוראים מלמעלה למטה. הזמן נמדד במחשב.</div>
+<div id="sheets"></div>
+<script>
+const PPT = /*PPT_LAYOUT*/;
+const NAME = { g: 'ירוק', r: 'אדום', R: 'אדום', b: 'כחול' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N_TEST = 2;   /* כמו במשימה: שני מסכי המבחן הראשונים מכל סוג */
+document.getElementById('sheets').innerHTML = ['Cn', 'Ci', 'Rn'].map(id =>
+  '<div class="row">' + PPT[id].slice(1, 1 + N_TEST).map((scr, k) => {
+    const rows = scr.rows.map(line => line.split(' ').map(tok => {
+      if (id === 'Cn') return { a: NAME[tok] };
+      const [w, c] = tok.split(':');
+      return { a: id === 'Ci' ? NAME[c] : w, w };
+    }));
+    const C = rows[0].length;
+    return `<div class="blk"><div class="cap"><b>${id} – מסך ${k + 1}</b> (שקף ${scr.slide}) &nbsp; טעויות: ___ &nbsp; תיקונים: ___ &nbsp; דילוגים: ___</div>
+      <table><tr>${[...Array(C).keys()].map(i => `<th>טור ${i + 1}</th>`).join('')}</tr>
+      ${rows.map(r => '<tr>' + r.map(it => `<td>${esc(it.a)}${id === 'Ci' ? `<div class="w">${esc(it.w)}</div>` : ''}</td>`).join('') + '</tr>').join('')}</table></div>`;
+  }).join('') + '</div>').join('');
+</script>
+</body>
+</html>

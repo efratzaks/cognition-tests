@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>מחקר – משימות</title>
+<style>/*COMMON_CSS*/
+body{overflow:auto}
+#screen{height:auto;min-height:100vh}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<script>
+/*COMMON_JS*/
+
+/* מסך הפתיחה: המשתתף מקליד את הקוד, ואז רואה את סדר המפגש.
+   שלב 1 (טופס הסכמה) כבר מולא בקישור נפרד בתחילת המפגש. שלב 2 (זכירת מספרים) מתבצע בעל פה עם הבודקת. */
+whenReady(async () => {
+  show(`<div class="panel">
+    <h1>ברוכים הבאים!</h1>
+    <p>תודה שהסכמתם להשתתף במחקר.</p>
+    <p class="lead">לפני שמתחילים, ודאו ש:</p>
+    <ol class="steps">
+      <li><span class="lbl">אתם יושבים מול מחשב עם מקלדת (לא טלפון ולא טאבלט)</span></li>
+      <li><span class="lbl">אתם במקום שקט, והטלפון על שקט</span></li>
+      <li><span class="lbl">הבודקת איתכם בזום, ואתם שומעים אותה טוב</span></li>
+      <li><span class="lbl">משקפי קריאה, אם אתם משתמשים בהם</span></li>
+    </ol>
+    <button id="go">התחלה</button>
+  </div>`);
+  await new Promise(r => { $('#go').onclick = r; $('#go').focus(); });
+
+  const code = await askCode('index');
+  await rememberCode(code);
+
+  show(`<div class="panel">
+    <h1>סדר המפגש</h1>
+    ${stepsHTML('digits')}
+    <p class="lead">עכשיו הבודקת תעביר לכם בזום משימה קצרה של זכירת מספרים: היא תקריא רצפים של ספרות, ואתם תחזרו עליהם בקול.</p>
+    <p class="lead">בזמן המשימה הזו אין צורך לגעת במחשב.</p>
+    <p class="lead small">כשהבודקת אומרת שסיימתם, לחצו על הכפתור.</p>
+    <button id="next">סיימנו את משימת המספרים – להמשך</button>
+  </div>`);
+  $('#next').onclick = () => { $('#next').disabled = true; goNext('stroop', code); };
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>משימת אותיות</title>
+<style>/*COMMON_CSS*/</style>
+</head>
+<body>
+<div id="screen"></div>
+<script>
+/*COMMON_JS*/
+
+/* ===================== הגדרות המשימה (לפי טופס האתיקה) ===================== */
+const CFG = {
+  task: 'gonogo',
+  version: '2026-11-29',
+  goLetters: ['א', 'ג', 'ל', 'מ', 'פ', 'ק', 'ת'],
+  nogoLetter: 'ש',
+  stimDur: 500,                 // האות מוצגת חצי שנייה
+  isiMin: 1000, isiMax: 1500,   // ואחריה 1–1.5 שניות עד האות הבאה
+  keys: { Space: 'press' },     // מקש הרווח
+  practice: { trials: 16, nogo: 4, seed: 3101 },
+  blocks: [
+    { trials: 80, nogo: 20, seed: 4101 },   // 75% Go
+    { trials: 80, nogo: 20, seed: 4102 }
+  ],
+  firstGo: 3,                   // הצעדים הראשונים בכל בלוק הם Go
+  feedbackMs: 900,
+  maxPracticeRounds: 3
+};
+
+const COLS = ['code', 'task', 'session_start', 'version', 'phase', 'practice_round', 'block', 'trial',
+  'letter', 'trial_type', 'isi_ms', 'response', 'correct', 'rt_ms', 'stim_ms', 'soa_ms', 'onset_ms', 'fullscreen'];
+
+/* רצף קבוע לכל המשתתפים: אין שני No-Go ברצף, ואותה אות Go לא חוזרת פעמיים ברצף */
+function makeSequence({ trials, nogo, seed }) {
+  for (let attempt = 0; attempt < 5000; attempt++) {
+    const rnd = mulberry32(seed + attempt * 7919);
+    const cand = shuffle([...Array(trials - CFG.firstGo).keys()].map(i => i + CFG.firstGo), rnd).slice(0, nogo).sort((a, b) => a - b);
+    if (cand.some((p, i) => i && p - cand[i - 1] < 2)) continue;
+    const N = new Set(cand), out = [];
+    let prev = null;
+    for (let i = 0; i < trials; i++) {
+      const isi = Math.round(CFG.isiMin + rnd() * (CFG.isiMax - CFG.isiMin));
+      if (N.has(i)) { out.push({ letter: CFG.nogoLetter, type: 'nogo', isi }); prev = CFG.nogoLetter; continue; }
+      const choices = CFG.goLetters.filter(l => l !== prev);
+      const l = choices[Math.floor(rnd() * choices.length)];
+      out.push({ letter: l, type: 'go', isi }); prev = l;
+    }
+    return out;
+  }
+  throw new Error('sequence');
+}
+
+const keyHTML = `<div class="keys"><div class="key">לוחצים<small>מקש הרווח</small></div></div>`;
+
+function instructions() {
+  return textScreen(`
+    <h1>משימת אותיות</h1>
+    <p>על המסך תופיע בכל פעם אות אחת.</p>
+    <p>כשמופיעה אות – <b>לחצו מהר על מקש הרווח</b>.</p>
+    <p>כשמופיעה האות <b style="font-size:56px">ש</b> – <b>אל תלחצו</b>.</p>
+    ${keyHTML}
+    <p class="seq">ג &nbsp;–&nbsp; מ &nbsp;–&nbsp; <b>ש</b> &nbsp;←&nbsp; לא לוחצים</p>
+    <p class="seq">ת &nbsp;–&nbsp; א &nbsp;–&nbsp; <b>ל</b> &nbsp;←&nbsp; לוחצים</p>
+    <p>ענו מהר ככל האפשר, ובלי טעויות.</p>`, CONTINUE, 1500);
+}
+
+async function runBlock(seq, { phase, round, block }) {
+  show(`<div class="stim" id="stim"></div><div class="fb" id="fb"></div>`, 'trial');
+  const el = $('#stim'), fb = $('#fb');
+  await sleep(1000);
+  for (let i = 0; i < seq.length; i++) {
+    const t = seq[i];
+    const r = await runTimedTrial({ el, stim: t.letter, stimDur: CFG.stimDur, soa: CFG.stimDur + t.isi, keyMap: CFG.keys });
+    const pressed = r.resp === 'press';
+    const correct = (t.type === 'go') === pressed ? 1 : 0;
+    Session.add({ version: CFG.version, phase, practice_round: round, block, trial: i + 1, letter: t.letter,
+      trial_type: t.type, isi_ms: t.isi, response: pressed ? 'press' : 'none', correct,
+      rt_ms: r.rt, stim_ms: r.stim_ms, soa_ms: r.soa_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen });
+    if (phase === 'practice') {
+      if (correct) { fb.className = 'fb ok'; fb.textContent = 'נכון'; }
+      else if (t.type === 'go') { fb.className = 'fb bad'; fb.textContent = 'היה צריך ללחוץ'; }
+      else { fb.className = 'fb bad'; fb.textContent = 'על ש לא לוחצים'; }
+      await sleep(CFG.feedbackMs);
+      fb.textContent = '';
+    }
+  }
+  await Session.flush();
+}
+
+/* השדות שנשמרים בקוולטריקס (Embedded Data). זמני תגובה באלפיות שנייה. */
+function qualtricsFields() {
+  const M = Session.rows.filter(r => r.phase === 'main');
+  const go = M.filter(r => r.trial_type === 'go'), ng = M.filter(r => r.trial_type === 'nogo');
+  const hits = go.filter(r => r.response === 'press'), comm = ng.filter(r => r.response === 'press').length;
+  const rts = hits.map(r => r.rt_ms);
+  const P = Session.rows.filter(r => r.phase === 'practice');
+  return {
+    gng_go_n: go.length, gng_omissions: go.length - hits.length,
+    gng_nogo_n: ng.length, gng_commissions: comm,
+    gng_comm_rate: rnd(ng.length ? 100 * comm / ng.length : null, 1),
+    gng_acc: rnd(M.length ? 100 * M.filter(r => r.correct).length / M.length : null, 1),
+    gng_rt: rnd(mean(rts)), gng_rt_sd: rnd(sd(rts)),
+    gng_practice_rounds: P.length ? Math.max(...P.map(r => r.practice_round)) : 0,
+    /* כל הצעדים, לפי הסדר (הרצף קבוע לכל המשתתפים): p+זמן = לחץ, - = לא לחץ */
+    gng_trials: M.map(r => r.response === 'press' ? 'p' + Math.round(r.rt_ms) : '-').join(';')
+  };
+}
+
+whenReady(async () => {
+  const code = EMBED ? embeddedCode() : (sessionCode() || await askCode(CFG.task, 'משימת אותיות'));
+  Session.start(CFG.task, code, COLS);
+  if (EMBED) await startGate('משימת אותיות');
+  await instructions();
+
+  let round = 1;
+  while (true) {
+    await textScreen(`<h1>תרגול</h1><p>בתרגול תקבלו משוב אחרי כל אות.</p><p>אות – לוחצים. <b>ש</b> – לא לוחצים.</p>`,
+      'לחצו על מקש הרווח כדי להתחיל את התרגול');
+    await runBlock(makeSequence(CFG.practice), { phase: 'practice', round, block: 0 });
+    const prac = Session.rows.filter(r => r.phase === 'practice' && r.practice_round === round);
+    const nOk = prac.filter(r => r.correct).length;
+    const canRepeat = round < CFG.maxPracticeRounds;
+    show(`<div class="panel instr"><h1>סוף התרגול</h1><p>עניתם נכון על ${nOk} מתוך ${prac.length}.</p>
+      ${canRepeat ? '<p>רוצים לתרגל שוב? לחצו על המקש <b>R</b>.</p>' : ''}
+      <p>כדי להתחיל את המשימה, לחצו על מקש הרווח.</p></div>`);
+    const k = await waitKey(canRepeat ? ['Space', 'KeyR'] : ['Space'], 1500);
+    if (k === 'KeyR') { round++; continue; }
+    break;
+  }
+
+  for (let b = 0; b < CFG.blocks.length; b++) {
+    await textScreen(`<h1>${b === 0 ? 'עכשיו מתחילה המשימה' : 'חלק ' + (b + 1) + ' מתוך ' + CFG.blocks.length}</h1>
+      <p>מעכשיו לא יהיה משוב.</p><p>אות – לוחצים. <b>ש</b> – לא לוחצים.</p><p>מוכנים?</p>`,
+      'לחצו על מקש הרווח כדי להתחיל', 1500);
+    await runBlock(makeSequence(CFG.blocks[b]), { phase: 'main', round: '', block: b + 1 });
+    if (b < CFG.blocks.length - 1) {
+      await textScreen('<h1>הפסקה קצרה</h1><p>אפשר לנוח רגע.</p>', 'כשאתם מוכנים, לחצו על מקש הרווח', 2000);
+    }
+  }
+  await finishTask('משימת האותיות', 'questionnaires');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>דף ניקוד – סטרופ (לבודקת)</title>
+<style>
+@page{size:A4 landscape;margin:8mm}
+body{font-family:Arial,sans-serif;direction:rtl;margin:12px;color:#000;background:#fff}
+h1{font-size:18px;margin:0 0 4px}.meta{font-size:13px;margin-bottom:5px}
+.row{display:flex;gap:2%;margin-bottom:8px;page-break-inside:avoid}.blk{width:49%}
+.cap{font-size:12px;margin:3px 0}table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #444;text-align:center;font-size:12px;padding:1px;height:26px}th{background:#eee;font-size:10px;height:auto}
+.w{font-size:9px;color:#888}
+button{font-size:16px;padding:6px 18px;margin-bottom:8px}
+@media print{button{display:none}}
+</style>
+</head>
+<body>
+<button onclick="print()">הדפסה</button>
+<h1>דף ניקוד – משימת צבעים ומילים (סטרופ), לפי המצגת גרסה 02.12</h1>
+<div class="meta">קוד משתתף: __________ &nbsp; תאריך: __________ &nbsp; בודקת: __________ &nbsp; הערות: ______________________________</div>
+<div class="meta">מסמנים בזמן שהמשתתף מדבר (שומעים אותו בזום): X = טעות (כולל קריאת המילה ב-Ci) · ✓ = תיקון עצמי · עיגול = דילוג/איבוד מקום. טור 1 = הטור הימני, קוראים מלמעלה למטה. הזמן נמדד במחשב.</div>
+<div id="sheets"></div>
+<script>
+const PPT = {
+ "Cn": [
+  {
+   "slide": 3,
+   "rows": [
+    "r b r g",
+    "b r g b",
+    "g b g r"
+   ]
+  },
+  {
+   "slide": 6,
+   "rows": [
+    "g r b g r g",
+    "r b r r b b",
+    "b r g b r g",
+    "b b r r b g",
+    "g g g g g b",
+    "r b r g b r"
+   ]
+  },
+  {
+   "slide": 10,
+   "rows": [
+    "r b g g r g",
+    "g r b r g r",
+    "b b r g r b",
+    "g g b b g r",
+    "r b g g b g",
+    "b r b r r b"
+   ]
+  },
+  {
+   "slide": 14,
+   "rows": [
+    "b r r g r b",
+    "g b g r b g",
+    "g g r b b r",
+    "r r b b g b",
+    "r g g r r g",
+    "g b r g b b"
+   ]
+  }
+ ],
+ "Ci": [
+  {
+   "slide": 18,
+   "rows": [
+    "ירוק:r אדום:g כחול:g אדום:b",
+    "אדום:b ירוק:r ירוק:b כחול:r",
+    "כחול:g כחול:r אדום:g ירוק:b"
+   ]
+  },
+  {
+   "slide": 21,
+   "rows": [
+    "אדום:b כחול:r אדום:b אדום:b ירוק:r כחול:g",
+    "ירוק:r אדום:g כחול:g ירוק:r ירוק:b ירוק:r",
+    "כחול:g ירוק:b ירוק:b אדום:g כחול:r אדום:b",
+    "אדום:b אדום:b כחול:r ירוק:r אדום:g כחול:r",
+    "כחול:r ירוק:r כחול:g אדום:g ירוק:b אדום:g",
+    "כחול:g אדום:g ירוק:b כחול:r כחול:g ירוק:b"
+   ]
+  },
+  {
+   "slide": 25,
+   "rows": [
+    "כחול:g כחול:r כחול:g אדום:g ירוק:r כחול:r",
+    "אדום:b אדום:b ירוק:r ירוק:r כחול:g אדום:g",
+    "ירוק:r כחול:g ירוק:b אדום:b אדום:b ירוק:b",
+    "אדום:g ירוק:b אדום:g אדום:g כחול:r אדום:g",
+    "כחול:r אדום:b ירוק:r כחול:r ירוק:r כחול:g",
+    "ירוק:b כחול:r כחול:g ירוק:b אדום:b ירוק:b"
+   ]
+  },
+  {
+   "slide": 29,
+   "rows": [
+    "כחול:g אדום:g כחול:r ירוק:r ירוק:r כחול:r",
+    "אדום:b ירוק:r כחול:g כחול:g כחול:r כחול:g",
+    "כחול:r אדום:g אדום:b אדום:g ירוק:b אדום:b",
+    "ירוק:b ירוק:b ירוק:r ירוק:b כחול:r אדום:g",
+    "אדום:g אדום:b ירוק:b כחול:g אדום:g כחול:r",
+    "כחול:g ירוק:r ירוק:b אדום:b ירוק:r אדום:b"
+   ]
+  }
+ ],
+ "Rn": [
+  {
+   "slide": 33,
+   "rows": [
+    "ארבע:r שלוש:g שתים:g שלוש:b",
+    "שלוש:b ארבע:r ארבע:b שתים:r",
+    "שתים:g שתים:r שלוש:g ארבע:b"
+   ]
+  },
+  {
+   "slide": 36,
+   "rows": [
+    "שתים:b ארבע:g שתים:b שלוש:r שלוש:g שתים:g",
+    "ארבע:r שתים:g ארבע:b ארבע:g שתים:g שלוש:r",
+    "שתים:g שלוש:r שתים:r ארבע:r ארבע:b ארבע:r",
+    "שלוש:r שתים:b שלוש:g שתים:r שתים:b שלוש:g",
+    "ארבע:b שתים:r שלוש:b ארבע:g שלוש:g ארבע:g",
+    "שלוש:b ארבע:b ארבע:r שלוש:b שתים:r שלוש:b"
+   ]
+  },
+  {
+   "slide": 40,
+   "rows": [
+    "שתים:b ארבע:r ארבע:b ארבע:g שתים:b שלוש:r",
+    "ארבע:b שתים:b שלוש:r ארבע:b שתים:g ארבע:r",
+    "ארבע:g שלוש:g שתים:r שלוש:r שלוש:g שתים:g",
+    "שתים:g שתים:r ארבע:b שתים:r שתים:r שתים:r",
+    "שלוש:b שלוש:r שלוש:g ארבע:g שתים:b ארבע:r",
+    "ארבע:r שלוש:b ארבע:g שלוש:b שלוש:b שלוש:g"
+   ]
+  },
+  {
+   "slide": 44,
+   "rows": [
+    "ארבע:b שלוש:b שתים:b שלוש:R שלוש:g ארבע:g",
+    "שלוש:b ארבע:b ארבע:R שתים:R שלוש:b שתים:R",
+    "שלוש:R ארבע:R שתים:g שלוש:g שתים:g שתים:g",
+    "ארבע:R ארבע:g שתים:R שתים:g שלוש:R שלוש:g",
+    "שלוש:b שתים:b שלוש:g ארבע:b ארבע:g שלוש:R",
+    "ארבע:b ארבע:g ארבע:R שתים:b שתים:R שתים:b"
+   ]
+  }
+ ]
+};
+const NAME = { g: 'ירוק', r: 'אדום', R: 'אדום', b: 'כחול' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const N_TEST = 2;   /* כמו במשימה: שני מסכי המבחן הראשונים מכל סוג */
+document.getElementById('sheets').innerHTML = ['Cn', 'Ci', 'Rn'].map(id =>
+  '<div class="row">' + PPT[id].slice(1, 1 + N_TEST).map((scr, k) => {
+    const rows = scr.rows.map(line => line.split(' ').map(tok => {
+      if (id === 'Cn') return { a: NAME[tok] };
+      const [w, c] = tok.split(':');
+      return { a: id === 'Ci' ? NAME[c] : w, w };
+    }));
+    const C = rows[0].length;
+    return `<div class="blk"><div class="cap"><b>${id} – מסך ${k + 1}</b> (שקף ${scr.slide}) &nbsp; טעויות: ___ &nbsp; תיקונים: ___ &nbsp; דילוגים: ___</div>
+      <table><tr>${[...Array(C).keys()].map(i => `<th>טור ${i + 1}</th>`).join('')}</tr>
+      ${rows.map(r => '<tr>' + r.map(it => `<td>${esc(it.a)}${id === 'Ci' ? `<div class="w">${esc(it.w)}</div>` : ''}</td>`).join('') + '</tr>').join('')}</table></div>`;
+  }).join('') + '</div>').join('');
+</script>
+</body>
+</html>

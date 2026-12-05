@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>משימת צבעים ומילים</title>
+<style>/*COMMON_CSS*/
+body.trial #screen{padding:0}
+.stage{position:relative;width:min(100vw,177.778vh);height:min(56.25vw,100vh);margin:auto;background:#000}
+.item{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;
+  font-family:Arial,Helvetica,sans-serif;font-weight:700;font-style:italic;font-size:calc(min(56.25vw,100vh) * 0.02963)}
+.instr p{font-size:30px;line-height:1.5;margin-bottom:12px}
+.instr u{text-underline-offset:6px}
+.sample{font-size:64px;font-weight:700;margin:4px 0 8px}
+.cd{font-size:110px;font-weight:700;color:#e5e7eb;margin:10px 0 20px}
+.form{display:flex;gap:22px;justify-content:center;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.form input.note{width:340px;font-size:20px;direction:rtl;font-family:Arial,sans-serif}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<script>
+/*COMMON_JS*/
+
+/* ===================== הגדרות המשימה =====================
+   משוכפל מהמצגת visual_stim_1920_1080_STROOP (גרסה 02.12, מקוצרת לשני מסכי מבחן לכל סוג): אותם פריטים, אותם צבעים, אותו סידור,
+   אותו גודל גופן ביחס למסך (Arial 24, מודגש ונטוי, על שקף 1920×1080) ואותו נוסח הוראות.
+   המחשב מודד את הזמן: הספירה מתחילה ברגע שהמסך מופיע, והמשתתף לוחץ רווח אחרי שאמר את הפריט האחרון. */
+const CFG = {
+  task: 'stroop',
+  version: 'ppt-02.12',
+  /* ערכת הצבעים: 'ppt' = בדיוק כמו במצגת (ניגודיות נמוכה על שחור, כ-3:1).
+     'bright' = אותם שלושה צבעים, בהירים יותר ובבהירות שווה ביניהם (ניגודיות כ-6:1). ההחלטה מול בעז. */
+  palette: 'ppt',
+  palettes: {
+    ppt:    { g: '#006400', r: '#B40000', R: '#C00000', b: '#005AB4' },   // R = האדום של שקף 44 במצגת
+    bright: { g: '#00A800', r: '#FF4040', R: '#FF4040', b: '#4D8CFF' }
+  },
+  colorName: { g: 'ירוק', r: 'אדום', R: 'אדום', b: 'כחול' },
+  breakSec: 30,
+  minTestMs: 3000,            // לחיצת רווח לפני 3 שניות לא נקלטת (הגנה מלחיצה בטעות)
+  maxPracticeRounds: 3
+};
+
+/* הסידור מהמצגת. כל שורה כתובה מימין לשמאל: הפריט הראשון = טור 1 (הימני).
+   Cn: g/r/b = צבע ה-XXXXX. Ci, Rn: מילה:צבע. */
+const PPT = /*PPT_LAYOUT*/;
+
+/* מיקום על המסך (באחוזים מהשקף), כמו במצגת */
+const GEOM = {
+  test:     { rows: 6, cols: 6, y0: 23.3, dy: 10.6, dx: 6.6 },
+  practice: { rows: 3, cols: 4, y0: 39.4, dy: 10.6, dx: 9.4 }
+};
+
+function parseScreen(cond, scr) {
+  const rows = scr.rows.map(line => line.split(' ').map(tok => {
+    if (cond === 'Cn') return { text: 'XXXXX', c: tok, answer: CFG.colorName[tok] };
+    const [w, c] = tok.split(':');
+    return { text: w, c, answer: cond === 'Ci' ? CFG.colorName[c] : w };
+  }));
+  return { slide: scr.slide, rows };
+}
+const LAYOUT = {};
+['Cn', 'Ci', 'Rn'].forEach(id => {
+  const s = PPT[id].map(x => parseScreen(id, x));
+  LAYOUT[id] = { practice: s[0], test: s.slice(1, 3) };   // שני מסכי מבחן לכל סוג
+});
+const N_TEST = 2;
+
+const H = c => CFG.palettes[CFG.palette][c];
+const READ_DIR = '<p>את הרשימה יש לקרוא בטורים, מהצד הימני העליון של המסך לרדת עד לסוף הטור, להמשיך לטור הבא משמאל וכך הלאה.</p>';
+const ACCURACY = '<p>אנא השתדלו להקפיד במיוחד על הדיוק ולהימנע משגיאות, ונסו גם להיות מהירים.</p>';
+const THREE = '<p>במהלך הניסוי נציג שני מסכים אחד אחרי השני.</p>';
+const STOP = '<p><b>כשאמרתם את הפריט האחרון – לחצו על מקש הרווח.</b></p>';
+
+const COND = [
+  { id: 'Cn',
+    instr: () => `<p><b>במשימה הבאה</b> בכל צעד ניסוי נציג על המסך רשימה של XXXXX המודפסות בצבעים</p>
+      <p>ירוק (<span style="color:${H('g')}">XXXXX</span>) כחול (<span style="color:${H('b')}">XXXXX</span>) או אדום (<span style="color:${H('r')}">XXXXX</span>)</p>
+      <p>אתם מתבקשים <b><u>לומר בקול מהו צבע הדפוס</u></b> של כל רצף, מהר ככל האפשר ובצורה מדויקת.</p>
+      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">XXXXX</div><p>עליכם לענות "אדום"</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+    remind: () => `<p>נחזור בקצרה על ההוראות</p>
+      <p>בכל צעד ניסוי נציג על המסך רשימה של XXXXX המודפסות בצבעים ירוק, כחול או אדום.</p>
+      <p>אתם מתבקשים <b><u>לומר בקול מהו צבע הדפוס</u></b> של כל רצף,</p>${ACCURACY}${READ_DIR}${STOP}${THREE}` },
+  { id: 'Ci',
+    instr: () => `<p><b>במשימה הבאה</b> בכל צעד ניסוי נציג על המסך רשימה של מילים המודפסות בצבעים</p>
+      <p>ירוק (<span style="color:${H('g')}">███</span>) כחול (<span style="color:${H('b')}">███</span>) או אדום (<span style="color:${H('r')}">███</span>)</p>
+      <p>אתם מתבקשים לומר בקול <b><u>מהו צבע הדפוס</u></b> של כל מילה, <b><u>ולהתעלם מתוכן המילה</u></b></p>
+      <p>מהר ככל האפשר ובצורה מדויקת.</p>
+      <p>למשל כשאתם רואים</p><div class="sample"><span style="color:${H('r')}">כחול</span> או <span style="color:${H('r')}">ירוק</span></div><p>עליכם לענות "אדום"</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+    remind: () => `<p>נחזור בקצרה על ההוראות</p>
+      <p>בכל צעד ניסוי נציג על המסך רשימה של מילים המודפסות בצבעים ירוק, כחול או אדום</p>
+      <p>אתם מתבקשים לומר בקול <b><u>מהו צבע הדפוס</u></b> של כל מילה, <b><u>ולהתעלם מתוכן המילה</u></b></p>${ACCURACY}${READ_DIR}${STOP}${THREE}` },
+  { id: 'Rn',
+    instr: () => `<p><b>במשימה הבאה</b> בכל צעד ניסוי נציג על המסך רשימה של מילים.</p>
+      <p>אתם מתבקשים <b><u>לקרוא את המילים בקול רם</u></b>,</p><p>מהר ככל האפשר ובצורה מדויקת.</p>
+      <p>למשל כשאתם רואים</p><div class="sample" style="color:${H('r')}">שלוש</div><p>עליכם לענות "שלוש"</p>
+      ${READ_DIR}${STOP}<p>נתחיל בתרגול קצר</p>`,
+    remind: () => `<p>נחזור בקצרה על ההוראות</p>
+      <p>בכל צעד ניסוי נציג על המסך רשימה של מילים.</p>
+      <p>אתם מתבקשים <b><u>לקרוא את המילים בקול רם.</u></b></p>${ACCURACY}${READ_DIR}${STOP}${THREE}` }
+];
+
+const COLS = ['code', 'task', 'session_start', 'version', 'palette', 'condition', 'screen_type', 'screen_num',
+  'time_ms', 'break_ms', 'onset_ms', 'fullscreen', 'ppt_slide'];
+
+/* ---------- הצגת מסך פריטים ומדידת זמן ----------
+   השעון מתחיל ברגע שהמסך מופיע, ונעצר כשהמשתתף לוחץ רווח אחרי הפריט האחרון.
+   לחיצה לפני minMs לא נקלטת (הגנה מלחיצה בטעות). */
+function showGrid(scr, g, minMs) {
+  return new Promise(resolve => {
+    let html = '';
+    scr.rows.forEach((row, i) => row.forEach((it, j) => {
+      const x = 50 + ((g.cols - 1) / 2 - j) * g.dx;      // j = 0 הטור הימני
+      const y = g.y0 + i * g.dy;
+      html += `<span class="item" style="left:${x}%;top:${y}%;color:${H(it.c)}">${esc(it.text)}</span>`;
+    }));
+    show(`<div class="stage">${html}</div>`, 'trial');
+    let onset = null;
+    requestAnimationFrame(() => { onset = performance.now(); });   // הרגע שבו המסך מוצג
+    onKey = e => {
+      if (onset === null || e.code !== 'Space') return;
+      const t = performance.now() - onset;
+      if (t < minMs) return;
+      onKey = null;
+      resolve({ time_ms: Math.round(t), onset_ms: Math.round(onset - Session.t0), fullscreen: document.fullscreenElement ? 1 : 0 });
+    };
+  });
+}
+
+const READY = () => textScreen('<h1 style="font-size:64px">מוכנים?</h1>', 'לחצו על מקש הרווח – והרשימה תופיע מיד', 600);
+
+/* ---------- הפסקה של חצי דקה עם ספירה לאחור ---------- */
+function breakScreen(rowIdx) {
+  return new Promise(resolve => {
+    const t0 = performance.now(), total = CFG.breakSec;
+    show(`<div class="panel instr"><h1>בואו ניקח הפסקה קצרה של חצי דקה</h1><div class="cd" id="cd">${total}</div></div>
+      <div class="hint" id="bh">&nbsp;</div>`);
+    const tick = setInterval(() => {
+      const left = Math.max(0, Math.ceil(total - (performance.now() - t0) / 1000));
+      $('#cd').textContent = left > 0 ? left : '✓';
+      if (left === 0) {
+        clearInterval(tick);
+        $('#cd').style.color = '#4ade80';
+        $('#bh').textContent = 'כשאתם מוכנים, לחצו על מקש הרווח';
+        waitKey(['Space'], 0).then(() => {
+          Session.update(rowIdx, { break_ms: Math.round(performance.now() - t0) });
+          resolve();
+        });
+      }
+    }, 200);
+  });
+}
+
+/* השדות שנשמרים בקוולטריקס (Embedded Data). זמנים באלפיות שנייה. */
+function qualtricsFields() {
+  const f = {}, m = {};
+  const T = Session.rows.filter(r => r.screen_type === 'test');
+  ['Cn', 'Ci', 'Rn'].forEach(c => {
+    const ts = [];
+    for (let s = 1; s <= N_TEST; s++) {
+      const r = T.find(x => x.condition === c && x.screen_num === s);
+      f['stroop_' + c + s] = r ? r.time_ms : '';
+      if (r) ts.push(r.time_ms);
+    }
+    m[c] = mean(ts);
+    f['stroop_' + c] = rnd(m[c]);
+  });
+  f.stroop_SI = m.Ci !== null && m.Cn !== null ? rnd(m.Ci - m.Cn) : '';
+  f.stroop_DI = m.Cn !== null && m.Rn !== null ? rnd(m.Cn - m.Rn) : '';
+  f.stroop_practice_rounds = ['Cn', 'Ci', 'Rn'].map(c => Session.rows.filter(r => r.condition === c && r.screen_type === 'practice').length).join('-');
+  f.stroop_palette = CFG.palette;
+  return f;
+}
+
+whenReady(async () => {
+  const code = EMBED ? embeddedCode() : (sessionCode() || await askCode(CFG.task, 'משימת צבעים ומילים'));
+  Session.start(CFG.task, code, COLS);
+  if (EMBED) await startGate('משימת צבעים ומילים');
+  const base = { version: CFG.version, palette: CFG.palette };
+
+  for (let ci = 0; ci < COND.length; ci++) {
+    const c = COND[ci], L = LAYOUT[c.id];
+    await textScreen(c.instr(), CONTINUE, 2000);
+
+    let round = 1;
+    while (true) {
+      await READY();
+      const r = await showGrid(L.practice, GEOM.practice, 1000);
+      Session.add({ ...base, condition: c.id, screen_type: 'practice', screen_num: round,
+        time_ms: r.time_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen, ppt_slide: L.practice.slide });
+      const canRepeat = round < CFG.maxPracticeRounds;
+      show(`<div class="panel instr"><h1>סוף התרגול</h1>
+        ${canRepeat ? '<p>רוצים לתרגל שוב? לחצו על המקש <b>R</b>.</p>' : ''}
+        <p>כדי להמשיך, לחצו על מקש הרווח.</p></div>`);
+      const k = await waitKey(canRepeat ? ['Space', 'KeyR'] : ['Space'], 1000);
+      if (k === 'KeyR') { round++; continue; }
+      break;
+    }
+
+    for (let s = 1; s <= N_TEST; s++) {
+      await textScreen(c.remind(), CONTINUE, 1500);
+      await READY();
+      const scr = L.test[s - 1];
+      const r = await showGrid(scr, GEOM.test, CFG.minTestMs);
+      const idx = Session.add({ ...base, condition: c.id, screen_type: 'test', screen_num: s,
+        time_ms: r.time_ms, onset_ms: r.onset_ms, fullscreen: r.fullscreen, ppt_slide: scr.slide });
+      await Session.flush();
+      const isLast = ci === COND.length - 1 && s === N_TEST;
+      if (!isLast) await breakScreen(idx);
+    }
+  }
+  await finishTask('משימת הצבעים והמילים', 'nback2');
+});
+</script>
+</body>
+</html>
