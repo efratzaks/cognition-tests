@@ -963,7 +963,8 @@ function qualtricsFields() {
       f['stroop_' + c + s] = r ? r.time_ms : '';
       if (r) ts.push(r.time_ms);
     }
-    m[c] = mean(ts);
+    /* ממוצע רק אם כל מסכי המבחן של התנאי הושלמו (אחרת ריק, כדי שלא יחושב ציון מנתונים חלקיים) */
+    m[c] = ts.length === N_TEST ? mean(ts) : null;
     f['stroop_' + c] = rnd(m[c]);
   });
   f.stroop_SI = m.Ci !== null && m.Cn !== null ? rnd(m.Ci - m.Cn) : '';
