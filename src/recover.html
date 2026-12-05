@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>שחזור תוצאות</title>
+<style>/*COMMON_CSS*/
+body{overflow:auto}
+#screen{height:auto;min-height:100vh;justify-content:flex-start;padding-top:8vh}
+table.list{border-collapse:collapse;margin:20px auto;font-size:20px}
+table.list td,table.list th{border:1px solid #4b5563;padding:8px 14px}
+table.list th{color:#d1d5db}
+table.list button{font-size:16px;padding:6px 14px;margin:0}
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<script>
+/*COMMON_JS*/
+
+/* מציג את כל התוצאות שנשמרו בדפדפן הזה (גיבוי שנשמר אוטומטית בזמן המשימות),
+   כולל כאלה שכבר הורדו, ומאפשר להוריד אותן שוב או למחוק אותן. */
+const TASK_NAMES = { stroop: 'צבעים ומילים', nback2: 'ספרות', gonogo: 'אותיות' };
+
+function allSaved() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!/^efratlab_v\d+_/.test(k)) continue;
+      const d = JSON.parse(localStorage.getItem(k));
+      if (d && d.rows && d.rows.length) out.push({ key: k, ...d });
+    }
+  } catch (e) {}
+  return out.sort((a, b) => a.startedAt < b.startedAt ? -1 : 1);
+}
+
+function render() {
+  const list = allSaved();
+  if (!list.length) {
+    show(`<div class="panel"><h1>שחזור תוצאות</h1>
+      <p class="lead">לא נמצאו תוצאות שמורות בדפדפן הזה.</p>
+      <p class="lead small">צריך לפתוח את הדף הזה באותו מחשב ובאותו דפדפן שבהם בוצעו המשימות.</p></div>`);
+    return;
+  }
+  show(`<div class="panel">
+    <h1>שחזור תוצאות</h1>
+    <p class="lead">נמצאו ${list.length} קבצי תוצאות בדפדפן הזה.</p>
+    <table class="list"><tr><th>קוד</th><th>משימה</th><th>תאריך</th><th>שורות</th><th>הושלם</th><th></th></tr>
+    ${list.map((s, i) => `<tr><td><bdi dir="ltr">${esc(s.code)}</bdi></td><td>${TASK_NAMES[s.task] || esc(s.task)}</td>
+      <td><bdi dir="ltr">${new Date(s.startedAt).toLocaleString('he-IL')}</bdi></td><td>${s.rows.length}</td>
+      <td>${s.complete ? '✓' : '<span style="color:#f87171">לא</span>'}</td>
+      <td><button data-dl="${i}">הורדה</button></td></tr>`).join('')}
+    </table>
+    <button id="all">הורדת כל הקבצים</button>
+    <p class="lead small" style="margin-top:30px">הקבצים יורדים לתיקיית ההורדות (Downloads). אחרי שהם נשלחו לחוקרת, אפשר למחוק אותם מכאן:</p>
+    <button id="del" class="warn">מחיקת כל התוצאות מהדפדפן</button>
+  </div>`);
+  const dl = s => downloadCSV(fileName(s.code, s.task, s.startedAt, s.complete), s.cols, s.rows);
+  document.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { dl(list[+b.dataset.dl]); b.textContent = 'הורד ✓'; });
+  $('#all').onclick = async () => { for (const s of list) { dl(s); await sleep(400); } $('#all').textContent = 'הורדו ✓'; };
+  $('#del').onclick = () => {
+    if (!confirm('למחוק את כל התוצאות מהדפדפן? לעשות את זה רק אחרי שהקבצים נשלחו לחוקרת.')) return;
+    list.forEach(s => localStorage.removeItem(s.key));
+    render();
+  };
+}
+render();
+</script>
+</body>
+</html>

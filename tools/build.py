@@ -9,7 +9,7 @@ import json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 SITE_URL = 'https://efratzaks.github.io/cognition-tests'   # GitHub Pages address of this repository
-PAGES = ['index.html', 'stroop.html', 'nback2.html', 'gonogo.html', 'examiner_stroop_sheet.html']
+PAGES = ['index.html', 'stroop.html', 'nback2.html', 'gonogo.html', 'examiner_stroop_sheet.html', 'recover.html']
 TASKS = ['stroop', 'nback2', 'gonogo']
 
 css = (SRC / 'common.css').read_text(encoding='utf-8')
