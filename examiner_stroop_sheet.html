@@ -2,24 +2,43 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>דף ניקוד – סטרופ (לבודקת)</title>
 <style>
 @page{size:A4 landscape;margin:8mm}
 body{font-family:Arial,sans-serif;direction:rtl;margin:12px;color:#000;background:#fff}
-h1{font-size:18px;margin:0 0 4px}.meta{font-size:13px;margin-bottom:5px}
-.row{display:flex;gap:2%;margin-bottom:8px;page-break-inside:avoid}.blk{width:49%}
-.cap{font-size:12px;margin:3px 0}table{border-collapse:collapse;width:100%}
-td,th{border:1px solid #444;text-align:center;font-size:12px;padding:1px;height:26px}th{background:#eee;font-size:10px;height:auto}
+h1{font-size:18px;margin:0 0 4px}.meta{font-size:13px;margin-bottom:6px;line-height:1.5}
+.bar{position:sticky;top:0;background:#fff;padding:6px 0 8px;border-bottom:1px solid #ccc;margin-bottom:8px;z-index:2}
+.bar input{font-size:15px;padding:3px 6px;width:110px;direction:ltr;text-transform:uppercase}
+button{font-size:14px;padding:5px 14px;margin-inline-end:6px;cursor:pointer}
+.row{display:flex;gap:2%;margin-bottom:10px;page-break-inside:avoid}.blk{width:49%}
+.cap{font-size:13px;margin:3px 0}.cnt b{display:inline-block;min-width:16px;text-align:center}
+table.g{border-collapse:collapse;width:100%;user-select:none}
+.g td,.g th{border:1px solid #444;text-align:center;font-size:13px;padding:1px;height:30px}
+.g th{background:#eee;font-size:10px;height:auto}
+.g td{cursor:pointer;position:relative}.g td:hover{background:#f3f6ff}
 .w{font-size:9px;color:#888}
-button{font-size:16px;padding:6px 18px;margin-bottom:8px}
-@media print{button{display:none}}
+.g td.err{background:#fde2e2}.g td.cor{background:#e3f6e3}.g td.skp{background:#fff3cd}
+.g td::after{position:absolute;top:1px;left:3px;font-size:13px;font-weight:bold}
+.g td.err::after{content:'X';color:#b00020}.g td.cor::after{content:'✓';color:#1b7a1b}.g td.skp::after{content:'○';color:#8a6d00}
+table.sum{border-collapse:collapse;margin:6px 0 4px;font-size:13px}
+.sum td,.sum th{border:1px solid #999;padding:3px 10px;text-align:center}.sum th{background:#eee}
+@media print{.bar button,.noprint{display:none}.bar{position:static}}
 </style>
 </head>
 <body>
-<button onclick="print()">הדפסה</button>
-<h1>דף ניקוד – משימת צבעים ומילים (סטרופ), לפי המצגת גרסה 02.12</h1>
-<div class="meta">קוד משתתף: __________ &nbsp; תאריך: __________ &nbsp; בודקת: __________ &nbsp; הערות: ______________________________</div>
-<div class="meta">מסמנים בזמן שהמשתתף מדבר (שומעים אותו בזום): X = טעות (כולל קריאת המילה ב-Ci) · ✓ = תיקון עצמי · עיגול = דילוג/איבוד מקום. טור 1 = הטור הימני, קוראים מלמעלה למטה. הזמן נמדד במחשב.</div>
+<div class="bar">
+  <h1>דף ניקוד – סטרופ (לבודקת)</h1>
+  <div class="meta">
+    קוד משתתף: <input id="code" maxlength="6" placeholder="4567DC">
+    <button onclick="copySummary()">העתקת הסיכום</button>
+    <button onclick="resetAll()">ניקוי הכול</button>
+    <button onclick="print()">הדפסה</button>
+  </div>
+  <div class="meta noprint"><b>לחיצה על תא</b> מחליפה סימן: פעם אחת <b style="color:#b00020">X</b> = טעות (כולל קריאת המילה ב-Ci) · פעמיים <b style="color:#1b7a1b">✓</b> = תיקון עצמי · שלוש פעמים <b style="color:#8a6d00">○</b> = דילוג / איבוד מקום · ארבע פעמים = מחיקה. תא בלי סימן = תשובה נכונה. טור 1 = הטור הימני; קוראים מלמעלה למטה. הזמנים נמדדים במחשב.</div>
+  <table class="sum" id="sum"></table>
+  <div class="meta noprint" style="color:#555">הסימונים לא נשמרים: אחרי שהעתקת את הסיכום לטופס הבודקת, לוחצים "ניקוי הכול" לפני המשתתף הבא.</div>
+</div>
 <div id="sheets"></div>
 <script>
 const PPT = {
@@ -156,18 +175,60 @@ const PPT = {
 const NAME = { g: 'ירוק', r: 'אדום', R: 'אדום', b: 'כחול' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const N_TEST = 2;   /* כמו במשימה: שני מסכי המבחן הראשונים מכל סוג */
+const SCREENS = [];
 document.getElementById('sheets').innerHTML = ['Cn', 'Ci', 'Rn'].map(id =>
   '<div class="row">' + PPT[id].slice(1, 1 + N_TEST).map((scr, k) => {
+    const key = id + (k + 1); SCREENS.push(key);
     const rows = scr.rows.map(line => line.split(' ').map(tok => {
       if (id === 'Cn') return { a: NAME[tok] };
       const [w, c] = tok.split(':');
       return { a: id === 'Ci' ? NAME[c] : w, w };
     }));
     const C = rows[0].length;
-    return `<div class="blk"><div class="cap"><b>${id} – מסך ${k + 1}</b> (שקף ${scr.slide}) &nbsp; טעויות: ___ &nbsp; תיקונים: ___ &nbsp; דילוגים: ___</div>
-      <table><tr>${[...Array(C).keys()].map(i => `<th>טור ${i + 1}</th>`).join('')}</tr>
+    return `<div class="blk" data-s="${key}"><div class="cap"><b>${id} – מסך ${k + 1}</b> (שקף ${scr.slide}) &nbsp;
+      <span class="cnt">טעויות: <b data-c="err">0</b> · תיקונים: <b data-c="cor">0</b> · דילוגים: <b data-c="skp">0</b></span></div>
+      <table class="g"><tr>${[...Array(C).keys()].map(i => `<th>טור ${i + 1}</th>`).join('')}</tr>
       ${rows.map(r => '<tr>' + r.map(it => `<td>${esc(it.a)}${id === 'Ci' ? `<div class="w">${esc(it.w)}</div>` : ''}</td>`).join('') + '</tr>').join('')}</table></div>`;
   }).join('') + '</div>').join('');
+
+const CYCLE = ['', 'err', 'cor', 'skp'];
+let dirty = false;
+document.querySelectorAll('.g td').forEach(td => td.addEventListener('click', () => {
+  const cur = CYCLE.findIndex(c => c && td.classList.contains(c));
+  td.classList.remove('err', 'cor', 'skp');
+  const next = CYCLE.at((Math.max(cur, 0) + 1) % 4);
+  if (next) td.classList.add(next);
+  dirty = true; update();
+}));
+function counts(key) {
+  const b = document.querySelector(`.blk[data-s="${key}"]`);
+  return { err: b.querySelectorAll('td.err').length, cor: b.querySelectorAll('td.cor').length, skp: b.querySelectorAll('td.skp').length };
+}
+function update() {
+  SCREENS.forEach(k => { const c = counts(k), b = document.querySelector(`.blk[data-s="${k}"]`);
+    ['err', 'cor', 'skp'].forEach(t => { b.querySelector(`[data-c="${t}"]`).textContent = c[t]; }); });
+  document.getElementById('sum').innerHTML = '<tr><th></th>' + SCREENS.map(k => `<th dir="ltr">${k}</th>`).join('') + '</tr>' +
+    [['err', 'טעויות'], ['cor', 'תיקונים'], ['skp', 'דילוגים']].map(([t, he]) =>
+      `<tr><th>${he}</th>${SCREENS.map(k => `<td>${counts(k)[t]}</td>`).join('')}</tr>`).join('');
+}
+function copySummary() {
+  const code = document.getElementById('code').value.trim().toUpperCase();
+  const lines = ['קוד: ' + (code || '—'), 'מסך\tטעויות\tתיקונים\tדילוגים']
+    .concat(SCREENS.map(k => { const c = counts(k); return `${k}\t${c.err}\t${c.cor}\t${c.skp}`; }));
+  const txt = lines.join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
+    () => alertBox('הסיכום הועתק. אפשר להדביק אותו בהערות של טופס הבודקת.'), () => alertBox(txt));
+}
+function alertBox(t) { const d = document.createElement('div'); d.textContent = t;
+  d.style.cssText = 'position:fixed;bottom:16px;right:16px;background:#222;color:#fff;padding:10px 14px;border-radius:8px;white-space:pre;font-size:13px;z-index:9';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
+function resetAll() {
+  if (dirty && !confirm('למחוק את כל הסימונים ואת הקוד?')) return;
+  document.querySelectorAll('.g td').forEach(td => td.classList.remove('err', 'cor', 'skp'));
+  document.getElementById('code').value = ''; dirty = false; update();
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+update();
 </script>
 </body>
 </html>
