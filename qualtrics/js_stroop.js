@@ -5,6 +5,8 @@ var TASK = 'stroop';
 Qualtrics.SurveyEngine.addOnload(function () {
   var q = this, done = false;
   try { q.hideNextButton(); } catch (e) {}
+  /* קוולטריקס מוחק את allow="fullscreen" מה-iframe; מחזירים אותו כדי שהמשימה תוכל לעבור למסך מלא */
+  try { var fr = q.getQuestionContainer().querySelector('iframe'); if (fr && fr.getAttribute('allow') !== 'fullscreen') { fr.setAttribute('allow', 'fullscreen'); fr.src = fr.src; } } catch (e) {}
 
   function save(k, v) {
     v = (v === null || v === undefined) ? '' : String(v);
