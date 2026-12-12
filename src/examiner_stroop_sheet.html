@@ -35,7 +35,7 @@ table.sum{border-collapse:collapse;margin:6px 0 4px;font-size:13px}
     <button onclick="resetAll()">ניקוי הכול</button>
     <button onclick="print()">הדפסה</button>
   </div>
-  <div class="meta noprint"><b>לחיצה על תא</b> מחליפה סימן: פעם אחת <b style="color:#b00020">X</b> = טעות (כולל קריאת המילה ב-Ci) · פעמיים <b style="color:#1b7a1b">✓</b> = תיקון עצמי · שלוש פעמים <b style="color:#8a6d00">○</b> = דילוג / איבוד מקום · ארבע פעמים = מחיקה. תא בלי סימן = תשובה נכונה. טור 1 = הטור הימני; קוראים מלמעלה למטה. הזמנים נמדדים במחשב.</div>
+  <div class="meta noprint"><b>תא בלי סימן = תשובה נכונה.</b> לחיצה אחת על תא = <b style="color:#b00020">X</b> טעות (כולל קריאת המילה ב-Ci) · לחיצה שנייה = <b style="color:#1b7a1b">✓</b> המשתתף תיקן את עצמו · לחיצה שלישית = מחיקת הסימון. טור 1 = הטור הימני; קוראים מלמעלה למטה. הזמנים נמדדים במחשב.</div>
   <table class="sum" id="sum"></table>
   <div class="meta noprint" style="color:#555">הסימונים לא נשמרים: אחרי שהעתקת את הסיכום לטופס הבודקת, לוחצים "ניקוי הכול" לפני המשתתף הבא.</div>
 </div>
@@ -56,35 +56,35 @@ document.getElementById('sheets').innerHTML = ['Cn', 'Ci', 'Rn'].map(id =>
     }));
     const C = rows[0].length;
     return `<div class="blk" data-s="${key}"><div class="cap"><b>${id} – מסך ${k + 1}</b> (שקף ${scr.slide}) &nbsp;
-      <span class="cnt">טעויות: <b data-c="err">0</b> · תיקונים: <b data-c="cor">0</b> · דילוגים: <b data-c="skp">0</b></span></div>
+      <span class="cnt">טעויות: <b data-c="err">0</b> · תיקונים: <b data-c="cor">0</b></span></div>
       <table class="g"><tr>${[...Array(C).keys()].map(i => `<th>טור ${i + 1}</th>`).join('')}</tr>
       ${rows.map(r => '<tr>' + r.map(it => `<td>${esc(it.a)}${id === 'Ci' ? `<div class="w">${esc(it.w)}</div>` : ''}</td>`).join('') + '</tr>').join('')}</table></div>`;
   }).join('') + '</div>').join('');
 
-const CYCLE = ['', 'err', 'cor', 'skp'];
+const CYCLE = ['', 'err', 'cor'];
 let dirty = false;
 document.querySelectorAll('.g td').forEach(td => td.addEventListener('click', () => {
   const cur = CYCLE.findIndex(c => c && td.classList.contains(c));
   td.classList.remove('err', 'cor', 'skp');
-  const next = CYCLE.at((Math.max(cur, 0) + 1) % 4);
+  const next = CYCLE.at((Math.max(cur, 0) + 1) % CYCLE.length);
   if (next) td.classList.add(next);
   dirty = true; update();
 }));
 function counts(key) {
   const b = document.querySelector(`.blk[data-s="${key}"]`);
-  return { err: b.querySelectorAll('td.err').length, cor: b.querySelectorAll('td.cor').length, skp: b.querySelectorAll('td.skp').length };
+  return { err: b.querySelectorAll('td.err').length, cor: b.querySelectorAll('td.cor').length };
 }
 function update() {
   SCREENS.forEach(k => { const c = counts(k), b = document.querySelector(`.blk[data-s="${k}"]`);
-    ['err', 'cor', 'skp'].forEach(t => { b.querySelector(`[data-c="${t}"]`).textContent = c[t]; }); });
+    ['err', 'cor'].forEach(t => { b.querySelector(`[data-c="${t}"]`).textContent = c[t]; }); });
   document.getElementById('sum').innerHTML = '<tr><th></th>' + SCREENS.map(k => `<th dir="ltr">${k}</th>`).join('') + '</tr>' +
-    [['err', 'טעויות'], ['cor', 'תיקונים'], ['skp', 'דילוגים']].map(([t, he]) =>
+    [['err', 'טעויות'], ['cor', 'תיקונים']].map(([t, he]) =>
       `<tr><th>${he}</th>${SCREENS.map(k => `<td>${counts(k)[t]}</td>`).join('')}</tr>`).join('');
 }
 function copySummary() {
   const code = document.getElementById('code').value.trim().toUpperCase();
-  const lines = ['קוד: ' + (code || '—'), 'מסך\tטעויות\tתיקונים\tדילוגים']
-    .concat(SCREENS.map(k => { const c = counts(k); return `${k}\t${c.err}\t${c.cor}\t${c.skp}`; }));
+  const lines = ['קוד: ' + (code || '—'), 'מסך\tטעויות\tתיקונים']
+    .concat(SCREENS.map(k => { const c = counts(k); return `${k}\t${c.err}\t${c.cor}`; }));
   const txt = lines.join('\n');
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(
     () => alertBox('הסיכום הועתק. אפשר להדביק אותו בהערות של טופס הבודקת.'), () => alertBox(txt));
