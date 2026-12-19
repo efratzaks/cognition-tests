@@ -661,7 +661,7 @@ function dprime(hits, nTargets, fas, nNon) {
 /* ===================== הגדרות המשימה (לפי טופס האתיקה) ===================== */
 const CFG = {
   task: 'nback2',
-  version: '2026-12-05',
+  version: '2026-12-19',
   digits: [2, 3, 4, 5, 7, 9],          // בלי 1, 6, 8
   n: 2,
   stimDur: 1000,                       // הספרה מוצגת שנייה (בטופס האתיקה: חצי שנייה – לעדכן אם משאירים)
@@ -713,14 +713,22 @@ const keysHTML = `<div class="keys">${KEYS_BOXES}</div>`;
 const blockMin = b => aboutMinutes(b.trials * CFG.soa);
 
 function instructions() {
+  const ex = [[5, 'לא'], [8, 'לא'], [5, 'כן'], [2, 'לא'], [5, 'כן']];
+  const exHTML = `<table class="nbex"><tr>${ex.map(([d]) => `<td class="d">${d}</td>`).join('')}</tr>
+    <tr>${ex.map(([, a]) => `<td class="${a === 'כן' ? 'y' : 'n'}">${a}</td>`).join('')}</tr></table>`;
   return textScreen(`
+    <style>.nbex{margin:6px auto 4px;border-collapse:collapse;direction:rtl}
+      .nbex td{padding:0 16px;text-align:center;line-height:1.15}.nbex .d{font-size:40px;font-weight:bold}
+      .nbex .y{color:#7ddc7d;font-weight:bold;font-size:26px}.nbex .n{color:#ccc;font-size:26px}
+      .panel.instr p{margin:6px 0}.panel.instr h1{margin:0 0 8px}.panel.instr .keys{margin:8px auto}</style>
     <h1>משימת ספרות</h1>
-    <p>על המסך תופיע בכל פעם ספרה אחת.</p>
-    <p>בכל ספרה, בדקו אם היא <b>זהה לספרה שהופיעה שתי ספרות לפניה</b>.</p>
+    <p>על המסך תופיע ספרה אחת בכל פעם. על <b>כל</b> ספרה עונים:<br>
+      האם היא <b>זהה לספרה שהופיעה שתי ספרות לפניה</b>?</p>
     ${keysHTML}
-    <p class="seq">4 &nbsp;–&nbsp; 7 &nbsp;–&nbsp; <b>4</b> &nbsp; ← &nbsp;כן</p>
-    <p class="seq">3 &nbsp;–&nbsp; 2 &nbsp;–&nbsp; <b>5</b> &nbsp; ← &nbsp;לא</p>
-    <p>ענו מהר ככל האפשר. אם לא בטוחים – עדיף לנחש.</p>
+    <p>דוגמה (מימין לשמאל):</p>
+    ${exHTML}
+    <p>על שתי הספרות הראשונות תמיד לוחצים <b>לא</b>, כי עדיין אין ספרה שתיים לפניהן.<br>
+      ענו מהר ככל האפשר. אם לא בטוחים – עדיף לנחש.</p>
     <p class="lead small">אם צריך לעצור באמצע – לחצו על המקש Esc.</p>`, CONTINUE, 1500);
 }
 
