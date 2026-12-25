@@ -13,7 +13,7 @@
 /* ===================== הגדרות המשימה (לפי טופס האתיקה) ===================== */
 const CFG = {
   task: 'gonogo',
-  version: '2026-12-05',
+  version: '2026-12-25',
   goLetters: ['א', 'ג', 'ל', 'מ', 'פ', 'ק', 'ת'],
   nogoLetter: 'ש',
   stimDur: 500,                 // האות מוצגת חצי שנייה
@@ -63,8 +63,9 @@ function instructions() {
     <p>כשמופיעה אות – <b>לחצו מהר על מקש הרווח</b>.</p>
     <p>כשמופיעה האות <b style="font-size:56px">ש</b> – <b>אל תלחצו</b>.</p>
     ${keyHTML}
-    <p class="seq">ג &nbsp;–&nbsp; מ &nbsp;–&nbsp; <b>ש</b> &nbsp;←&nbsp; לא לוחצים</p>
-    <p class="seq">ת &nbsp;–&nbsp; א &nbsp;–&nbsp; <b>ל</b> &nbsp;←&nbsp; לוחצים</p>
+    <p class="seq">א &nbsp;←&nbsp; לוחצים</p>
+    <p class="seq">ל &nbsp;←&nbsp; לוחצים</p>
+    <p class="seq"><b>ש</b> &nbsp;←&nbsp; לא לוחצים</p>
     <p>ענו מהר ככל האפשר.</p>
     <p class="lead small">אם צריך לעצור באמצע – לחצו על המקש Esc.</p>`, CONTINUE, 1500);
 }
