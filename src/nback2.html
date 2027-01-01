@@ -13,7 +13,7 @@
 /* ===================== הגדרות המשימה (לפי טופס האתיקה) ===================== */
 const CFG = {
   task: 'nback2',
-  version: '2026-12-05',
+  version: '2027-01-01',
   digits: [2, 3, 4, 5, 7, 9],          // בלי 1, 6, 8
   n: 2,
   stimDur: 1000,                       // הספרה מוצגת שנייה (בטופס האתיקה: חצי שנייה – לעדכן אם משאירים)
@@ -65,15 +65,25 @@ const keysHTML = `<div class="keys">${KEYS_BOXES}</div>`;
 const blockMin = b => aboutMinutes(b.trials * CFG.soa);
 
 function instructions() {
+  const ex = [[3, 'לא', 'עדיין אין ספרה שתיים אחורה'], [8, 'לא', 'עדיין אין ספרה שתיים אחורה'],
+    [3, 'כן', 'שתיים אחורה הופיעה 3'], [8, 'כן', 'שתיים אחורה הופיעה 8'], [5, 'לא', 'שתיים אחורה הופיעה 3']];
+  const exHTML = `<table class="nbex">${ex.map(([d, a, why]) =>
+    `<tr><td class="d">${d}</td><td>←</td><td class="${a === 'כן' ? 'y' : 'n'}">${a}</td><td class="w">(${why})</td></tr>`).join('')}</table>`;
   return textScreen(`
+    <style>.nbex{margin:4px auto;border-collapse:collapse;direction:rtl}
+      .nbex td{padding:0 8px;text-align:right;line-height:1.15;font-size:20px}
+      .nbex .d{font-size:26px;font-weight:bold;text-align:center}
+      .nbex .y{color:#7ddc7d;font-weight:bold}.nbex .n{color:#ddd}.nbex .w{color:#aaa;font-size:16px}
+      .panel.instr p{margin:4px 0;font-size:24px}.panel.instr h1{margin:0 0 4px;font-size:36px}
+      .panel.instr .keys{margin:6px auto}.panel.instr .key{padding:8px 30px;font-size:30px}.panel.instr .key small{font-size:18px;margin-top:2px}</style>
     <h1>משימת ספרות</h1>
-    <p>על המסך תופיע בכל פעם ספרה אחת.</p>
-    <p>בכל ספרה, בדקו אם היא <b>זהה לספרה שהופיעה שתי ספרות לפניה</b>.</p>
+    <p>על המסך תופיע ספרה אחת בכל פעם.</p>
+    <p>בכל פעם שמופיעה ספרה, השוו אותה לספרה שהופיעה <b>לפני פעמיים</b>, כלומר שתי ספרות אחורה.</p>
+    <p>אם הן <b>זהות</b>, לחצו <b>כן</b> (מקש כ, יד שמאל). אם הן <b>שונות</b>, לחצו <b>לא</b> (מקש ל, יד ימין).</p>
     ${keysHTML}
-    <p class="seq">4 &nbsp;–&nbsp; 7 &nbsp;–&nbsp; <b>4</b> &nbsp; ← &nbsp;כן</p>
-    <p class="seq">3 &nbsp;–&nbsp; 2 &nbsp;–&nbsp; <b>5</b> &nbsp; ← &nbsp;לא</p>
-    <p>ענו מהר ככל האפשר. אם לא בטוחים – עדיף לנחש.</p>
-    <p class="lead small">אם צריך לעצור באמצע – לחצו על המקש Esc.</p>`, CONTINUE, 1500);
+    <p><b>דוגמה:</b></p>
+    ${exHTML}
+    <p>ענו מהר ככל האפשר. אם לא בטוחים, עדיף לנחש. <span class="small" style="color:#aaa">(לעצירה באמצע: המקש Esc)</span></p>`, CONTINUE, 1500);
 }
 
 async function runBlock(seq, { phase, round, block }) {
@@ -152,7 +162,7 @@ CFG.blocks.forEach((blk, b) => {
       ${b === 0 ? `<p>המשימה בנויה מ-${CFG.blocks.length} חלקים, ובין החלקים יש הפסקה.</p>` : ''}
       <p>בחלק הזה יש <b>${blk.trials} ספרות</b> (${blockMin(blk)}).</p>
       <p>מעכשיו לא יהיה משוב. כשתלחצו, המקש יידלק על המסך.</p>
-      <p>זהה לספרה שתיים לפני? <b>כן</b> / <b>לא</b></p>${keysHTML}`,
+      <p>האם הספרה זהה לזו שהופיעה שתי ספרות אחורה? <b>כן</b> / <b>לא</b></p>${keysHTML}`,
       'מוכנים? לחצו על מקש הרווח כדי להתחיל', 1000);
     await runBlock(makeSequence(blk), { phase: 'main', round: '', block: b + 1 });
   } });

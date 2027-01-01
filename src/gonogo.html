@@ -58,10 +58,13 @@ const blockMin = b => aboutMinutes(b.trials * (CFG.stimDur + (CFG.isiMin + CFG.i
 
 function instructions() {
   return textScreen(`
+    <style>.panel.instr p{margin:5px 0;font-size:24px}.panel.instr h1{margin:0 0 6px;font-size:36px}.panel.instr .keys{margin:10px auto}
+      .panel.instr .key{padding:10px 34px;font-size:32px}.panel.instr .key small{font-size:18px;margin-top:2px}
+      .panel.instr .seq{font-size:30px;margin:2px 0}</style>
     <h1>משימת אותיות</h1>
     <p>על המסך תופיע בכל פעם אות אחת.</p>
     <p>כשמופיעה אות – <b>לחצו מהר על מקש הרווח</b>.</p>
-    <p>כשמופיעה האות <b style="font-size:56px">ש</b> – <b>אל תלחצו</b>.</p>
+    <p>כשמופיעה האות <b style="font-size:40px">ש</b> – <b>אל תלחצו</b>.</p>
     ${keyHTML}
     <p class="seq">א &nbsp;←&nbsp; לוחצים</p>
     <p class="seq">ל &nbsp;←&nbsp; לוחצים</p>
